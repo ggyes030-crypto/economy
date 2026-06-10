@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>금융 마스터: 스마트 적금·예금 계산기</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        financeBlue: '#2563eb',
+                        financeDeepBlue: '#1e40af',
+                        financeEmerald: '#10b981',
+                        financeGray: '#f3f4f6',
+                    },
+                    borderRadius: {
+                        '3xl': '1.5rem',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 커스텀 부드러운 스크롤 및 애니메이션 효과 */
+        .tab-transition {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        input:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen font-sans antialiased pb-12">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-white border-b border-slate-100 py-5 px-6 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-blue-600 p-2 rounded-xl text-white shadow-md shadow-blue-200">
+                    <!-- 금전/은행 테마 SVG 아이콘 -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">금융 마스터</h1>
+                    <p class="text-xs text-slate-500 font-medium">스마트 적금·예금 계산기</p>
+                </div>
+            </div>
+            <div id="current-date" class="text-sm font-semibold text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full">
+                <!-- 현재 날짜 노출 영역 -->
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 mt-8">
+        
+        <!-- 상품 유형 선택 탭 -->
+        <div class="flex justify-center mb-8">
+            <div class="bg-slate-200 p-1.5 rounded-2xl flex w-full max-w-md shadow-inner">
+                <button id="tab-savings" onclick="switchTab('savings')" class="tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 bg-white text-blue-600 shadow-sm">
+                    <span>정기적금 💰</span>
+                </button>
+                <button id="tab-deposit" onclick="switchTab('deposit')" class="tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 text-slate-600 hover:text-slate-900">
+                    <span>정기예금 🏦</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 메인 콘텐츠 레이아웃 (그리드) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- 왼쪽: 입력 폼 영역 (카드) -->
+            <section class="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
+                <div class="border-b border-slate-100 pb-4">
+                    <h2 id="form-title" class="text-lg font-bold text-slate-900">정기적금 설계하기</h2>
+                    <p id="form-desc" class="text-xs text-slate-500 mt-1">매월 정해진 금액을 꾸준히 납입해 목표 목돈을 만듭니다.</p>
+                </div>
+
+                <!-- 1. 금액 입력 -->
+                <div class="space-y-2">
+                    <label id="label-amount" class="block text-sm font-bold text-slate-700">매월 적립액</label>
+                    <div class="relative">
+                        <input id="input-amount" type="text" placeholder="예: 500,000" class="w-full pl-4 pr-12 py-3.5 text-lg font-semibold bg-slate-50 border border-slate-200 rounded-2xl transition-all" oninput="formatAndValidateAmount(this)">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">원</span>
+                    </div>
+                    <p id="error-amount" class="text-xs text-red-500 hidden mt-1 font-medium">올바른 금액을 입력해 주세요.</p>
+                    <!-- 빠른 입력 피드백 버튼 -->
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button onclick="addAmount(100000)" class="px-3 py-1.5 bg-slate-100 text-xs font-semibold text-slate-600 rounded-lg hover:bg-slate-200 transition">+10만 원</button>
+                        <button onclick="addAmount(300000)" class="px-3 py-1.5 bg-slate-100 text-xs font-semibold text-slate-600 rounded-lg hover:bg-slate-200 transition">+30만 원</button>
+                        <button onclick="addAmount(500000)" class="px-3 py-1.5 bg-slate-100 text-xs font-semibold text-slate-600 rounded-lg hover:bg-slate-200 transition">+50만 원</button>
+                        <button onclick="addAmount(1000000)" class="px-3 py-1.5 bg-slate-100 text-xs font-semibold text-slate-600 rounded-lg hover:bg-slate-200 transition">+100만 원</button>
+                    </div>
+                </div>
+
+                <!-- 2. 이자율(금리) 입력 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-slate-700">연 이자율 (금리)</label>
+                    <div class="relative">
+                        <input id="input-rate" type="number" step="0.1" min="0.1" max="100" placeholder="예: 4.5" class="w-full pl-4 pr-12 py-3.5 text-lg font-semibold bg-slate-50 border border-slate-200 rounded-2xl transition-all" oninput="validateRate(this)">
+                        <span class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">%</span>
+                    </div>
+                    <p id="error-rate" class="text-xs text-red-500 hidden mt-1 font-medium">0보다 큰 정상적인 이자율을 입력해 주세요.</p>
+                </div>
+
+                <!-- 3. 기간 입력 -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label class="text-sm font-bold text-slate-700">저축 기간</label>
+                        <!-- 년/개월 단위 토글 -->
+                        <div class="bg-slate-100 p-1 rounded-lg flex gap-1">
+                            <button id="btn-unit-month" onclick="switchPeriodUnit('month')" class="px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-sm transition-all">개월</button>
+                            <button id="btn-unit-year" onclick="switchPeriodUnit('year')" class="px-2.5 py-1 text-xs font-bold rounded-md text-slate-500 hover:text-slate-800 transition-all">년</button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <input id="input-period" type="number" min="1" max="120" placeholder="예: 12" class="w-full pl-4 pr-16 py-3.5 text-lg font-semibold bg-slate-50 border border-slate-200 rounded-2xl transition-all" oninput="validatePeriod(this)">
+                        <span id="unit-indicator" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 font-bold">개월</span>
+                    </div>
+                    <p id="error-period" class="text-xs text-red-500 hidden mt-1 font-medium">올바른 저축 기간을 입력해 주세요.</p>
+                </div>
+
+                <!-- 4. 이자 계산 방식 (단리 / 월복리 / 연복리) -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-slate-700">이자 계산 방식</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <label class="relative flex sm:flex-col items-center sm:items-start justify-between sm:justify-center p-3.5 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 transition">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold text-slate-800">단리</span>
+                                <span class="text-[10px] text-slate-400">원금에만 이자 발생</span>
+                            </div>
+                            <input type="radio" name="calc-type" value="simple" checked class="w-4 h-4 sm:mt-1 text-blue-600 border-slate-300 focus:ring-blue-500">
+                        </label>
+                        <label class="relative flex sm:flex-col items-center sm:items-start justify-between sm:justify-center p-3.5 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 transition">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold text-slate-800">월복리</span>
+                                <span class="text-[10px] text-slate-400">매달 이자가 가산</span>
+                            </div>
+                            <input type="radio" name="calc-type" value="compound" class="w-4 h-4 sm:mt-1 text-blue-600 border-slate-300 focus:ring-blue-500">
+                        </label>
+                        <label class="relative flex sm:flex-col items-center sm:items-start justify-between sm:justify-center p-3.5 border border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50 transition">
+                            <div class="flex flex-col">
+                                <span class="text-sm font-bold text-slate-800">연복리</span>
+                                <span class="text-[10px] text-slate-400">1년마다 이자가 가산</span>
+                            </div>
+                            <input type="radio" name="calc-type" value="compound_annual" class="w-4 h-4 sm:mt-1 text-blue-600 border-slate-300 focus:ring-blue-500">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 5. 세율 설정 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-bold text-slate-700">세율 적용</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button id="tax-normal" onclick="selectTax('normal')" class="py-3 text-xs sm:text-sm font-bold border border-blue-600 bg-blue-50 text-blue-600 rounded-2xl transition-all">
+                            일반과세 (15.4%)
+                        </button>
+                        <button id="tax-preferential" onclick="selectTax('preferential')" class="py-3 text-xs sm:text-sm font-bold border border-slate-200 text-slate-600 bg-white rounded-2xl hover:bg-slate-50 transition-all">
+                            세금우대 (9.5%)
+                        </button>
+                        <button id="tax-free" onclick="selectTax('free')" class="py-3 text-xs sm:text-sm font-bold border border-slate-200 text-slate-600 bg-white rounded-2xl hover:bg-slate-50 transition-all">
+                            비과세 (0%)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 큰 실행 버튼 (터치 영역 44px 이상 확보) -->
+                <button onclick="calculate()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-2xl shadow-lg shadow-blue-100 transition-all duration-200 flex justify-center items-center gap-2 transform active:scale-[0.98]">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                    </svg>
+                    <span>수령액 계산하기</span>
+                </button>
+            </section>
+
+            <!-- 오른쪽: 결과 리포트 및 히스토리 영역 -->
+            <section class="lg:col-span-5 space-y-6">
+                
+                <!-- 계산 전 기본 대기 안내 화면 -->
+                <div id="result-placeholder" class="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 text-center flex flex-col items-center justify-center py-20">
+                    <div class="bg-blue-50 text-blue-500 p-4 rounded-full mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <h3 class="font-bold text-slate-800 text-lg">아직 계산된 정보가 없습니다.</h3>
+                    <p class="text-sm text-slate-500 mt-2 max-w-xs leading-relaxed">원금과 금리, 저축 기간을 입력하고 <br><strong>‘수령액 계산하기’</strong> 버튼을 눌러주세요.</p>
+                </div>
+
+                <!-- 실시간 결과 리포트 (계산 완료 후 활성화) -->
+                <div id="result-card" class="hidden bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
+                    <div class="border-b border-slate-100 pb-4 flex justify-between items-center">
+                        <h2 class="text-lg font-bold text-slate-900">만기 수령액 리포트</h2>
+                        <span class="bg-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded-full font-bold">계산 성공</span>
+                    </div>
+
+                    <!-- 요약 하이라이트 (카운팅 효과 적용) -->
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-50/50 p-6 rounded-2xl border border-blue-100/50">
+                        <p class="text-xs text-slate-500 font-bold mb-1" id="result-summary-text">X개월 뒤 내가 받는 돈은 총</p>
+                        <div class="flex items-baseline gap-1">
+                            <span id="final-amount" class="text-3xl font-extrabold text-blue-600">0</span>
+                            <span class="text-lg font-bold text-slate-700">원</span>
+                        </div>
+                    </div>
+
+                    <!-- 도넛 차트 영역 -->
+                    <div class="relative flex justify-center py-2 max-h-56">
+                        <canvas id="chart-canvas" class="max-w-[220px] max-h-[220px]"></canvas>
+                    </div>
+
+                    <!-- 상세 영수증 테이블 -->
+                    <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-500 font-semibold">총 납입 원금</span>
+                            <span id="res-principal" class="text-slate-800 font-bold">0원</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-slate-500 font-semibold">세전 총 이자</span>
+                            <span id="res-interest" class="text-slate-800 font-bold">0원</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-red-500 font-semibold">차감 세금 (이자소득세)</span>
+                            <span id="res-tax" class="text-red-500 font-bold">-0원</span>
+                        </div>
+                        <div class="border-t border-slate-200 my-1 pt-3 flex justify-between items-center text-base">
+                            <span class="text-slate-900 font-bold">최종 세후 수령액</span>
+                            <span id="res-net" class="text-blue-600 font-extrabold">0원</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 최근 계산 히스토리 저장 공간 (LocalStorage 연동) -->
+                <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>최근 계산 기록</span>
+                        </h3>
+                        <button onclick="clearHistory()" class="text-xs font-bold text-slate-400 hover:text-red-500 transition-colors">기록 삭제</button>
+                    </div>
+                    <div id="history-list" class="space-y-2">
+                        <!-- 히스토리 템플릿 주입 영역 -->
+                        <div class="text-center text-xs text-slate-400 py-6">기록이 아직 존재하지 않습니다.</div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- JS 스크립트 영역 -->
+    <script>
+        // 전역 상태 변수 관리
+        let currentTab = 'savings'; // 'savings' (적금) 또는 'deposit' (예금)
+        let currentPeriodUnit = 'month'; // 'month' (개월) 또는 'year' (년)
+        let selectedTaxType = 'normal'; // 'normal' (15.4%), 'preferential' (9.5%), 'free' (0%)
+        let chartInstance = null; // 차트 생명주기 관리용 변수
+
+        // 날짜 출력 설정
+        window.onload = function() {
+            const dateSpan = document.getElementById('current-date');
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const date = String(now.getDate()).padStart(2, '0');
+            dateSpan.textContent = `📅 ${year}-${month}-${date}`;
+            
+            // 로컬스토리로부터 히스토리 즉시 로드
+            renderHistory();
+        };
+
+        // 적금 vs 예금 탭 토글 처리
+        function switchTab(tab) {
+            currentTab = tab;
+            const tabSavingsBtn = document.getElementById('tab-savings');
+            const tabDepositBtn = document.getElementById('tab-deposit');
+            const formTitle = document.getElementById('form-title');
+            const formDesc = document.getElementById('form-desc');
+            const labelAmount = document.getElementById('label-amount');
+            const inputAmount = document.getElementById('input-amount');
+
+            // 탭 스타일 전환
+            if (tab === 'savings') {
+                tabSavingsBtn.className = 'tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 bg-white text-blue-600 shadow-sm';
+                tabDepositBtn.className = 'tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 text-slate-600 hover:text-slate-900';
+                
+                formTitle.textContent = '정기적금 설계하기';
+                formDesc.textContent = '매월 정해진 금액을 꾸준히 납입해 만기 시 목돈을 만듭니다.';
+                labelAmount.textContent = '매월 적립액';
+                inputAmount.placeholder = '예: 500,000';
+            } else {
+                tabDepositBtn.className = 'tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 bg-white text-blue-600 shadow-sm';
+                tabSavingsBtn.className = 'tab-transition flex-1 py-3 text-center rounded-xl font-bold text-base flex justify-center items-center gap-1.5 text-slate-600 hover:text-slate-900';
+                
+                formTitle.textContent = '정기예금 설계하기';
+                formDesc.textContent = '일정 목돈을 일정 기간 예치하여 안전하고 높은 금리 이자를 얻습니다.';
+                labelAmount.textContent = '일시 거치 원금';
+                inputAmount.placeholder = '예: 10,000,000';
+            }
+
+            // 인풋 클리어 후 밸리데이션 초기화
+            inputAmount.value = '';
+            document.getElementById('error-amount').classList.add('hidden');
+        }
+
+        // 기간 단위 토글 처리
+        function switchPeriodUnit(unit) {
+            currentPeriodUnit = unit;
+            const btnMonth = document.getElementById('btn-unit-month');
+            const btnYear = document.getElementById('btn-unit-year');
+            const unitIndicator = document.getElementById('unit-indicator');
+            const inputPeriod = document.getElementById('input-period');
+
+            if (unit === 'month') {
+                btnMonth.className = 'px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-sm transition-all';
+                btnYear.className = 'px-2.5 py-1 text-xs font-bold rounded-md text-slate-500 hover:text-slate-800 transition-all';
+                unitIndicator.textContent = '개월';
+                inputPeriod.placeholder = '예: 12';
+            } else {
+                btnYear.className = 'px-2.5 py-1 text-xs font-bold rounded-md bg-white text-slate-800 shadow-sm transition-all';
+                btnMonth.className = 'px-2.5 py-1 text-xs font-bold rounded-md text-slate-500 hover:text-slate-800 transition-all';
+                unitIndicator.textContent = '년';
+                inputPeriod.placeholder = '예: 3';
+            }
+
+            validatePeriod(inputPeriod);
+        }
+
+        // 이자 세율 버튼 활성화 변경
+        function selectTax(taxType) {
+            selectedTaxType = taxType;
+            const taxes = ['normal', 'preferential', 'free'];
+            
+            taxes.forEach(t => {
+                const btn = document.getElementById(`tax-${t}`);
+                if (t === taxType) {
+                    btn.className = 'py-3 text-xs sm:text-sm font-bold border border-blue-600 bg-blue-50 text-blue-600 rounded-2xl transition-all';
+                } else {
+                    btn.className = 'py-3 text-xs sm:text-sm font-bold border border-slate-200 text-slate-600 bg-white rounded-2xl hover:bg-slate-50 transition-all';
+                }
+            });
+        }
+
+        // 3자리마다 콤마 포맷팅 헬퍼
+        function formatNumberWithCommas(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        // 원화 금액 포맷팅 및 실시간 에러 핸들링
+        function formatAndValidateAmount(input) {
+            const errorElement = document.getElementById('error-amount');
+            let value = input.value.replace(/,/g, '');
+            
+            if (value === "") {
+                errorElement.classList.add('hidden');
+                return;
+            }
+
+            if (isNaN(value) || parseFloat(value) <= 0) {
+                errorElement.classList.remove('hidden');
+            } else {
+                errorElement.classList.add('hidden');
+                input.value = formatNumberWithCommas(value);
+            }
+        }
+
+        // 특정 금액 원화 누적 버튼 추가 처리
+        function addAmount(value) {
+            const input = document.getElementById('input-amount');
+            let currentVal = parseInt(input.value.replace(/,/g, '')) || 0;
+            currentVal += value;
+            input.value = formatNumberWithCommas(currentVal);
+            document.getElementById('error-amount').classList.add('hidden');
+        }
+
+        // 이자율 유효성 실시간 체크
+        function validateRate(input) {
+            const errorElement = document.getElementById('error-rate');
+            const val = parseFloat(input.value);
+            if (input.value !== "" && (isNaN(val) || val <= 0 || val > 100)) {
+                errorElement.classList.remove('hidden');
+            } else {
+                errorElement.classList.add('hidden');
+            }
+        }
+
+        // 기간 유효성 실시간 체크
+        function validatePeriod(input) {
+            const errorElement = document.getElementById('error-period');
+            const val = parseInt(input.value);
+            if (input.value !== "" && (isNaN(val) || val <= 0)) {
+                errorElement.classList.remove('hidden');
+            } else {
+                errorElement.classList.add('hidden');
+            }
+        }
+
+        // 핵심: 원금/이자 계산 및 수령액 반환 로직
+        function calculate() {
+            // 입력 데이터 파싱
+            const rawAmount = document.getElementById('input-amount').value.replace(/,/g, '');
+            const rawRate = document.getElementById('input-rate').value;
+            const rawPeriod = document.getElementById('input-period').value;
+            const compoundType = document.querySelector('input[name="calc-type"]:checked').value;
+
+            const amountErr = document.getElementById('error-amount');
+            const rateErr = document.getElementById('error-rate');
+            const periodErr = document.getElementById('error-period');
+
+            // 1단계: 유효성 검사
+            let isValid = true;
+
+            if (!rawAmount || isNaN(rawAmount) || parseFloat(rawAmount) <= 0) {
+                amountErr.classList.remove('hidden');
+                isValid = false;
+            } else {
+                amountErr.classList.add('hidden');
+            }
+
+            if (!rawRate || isNaN(rawRate) || parseFloat(rawRate) <= 0 || parseFloat(rawRate) > 100) {
+                rateErr.classList.remove('hidden');
+                isValid = false;
+            } else {
+                rateErr.classList.add('hidden');
+            }
+
+            if (!rawPeriod || isNaN(rawPeriod) || parseInt(rawPeriod) <= 0) {
+                periodErr.classList.remove('hidden');
+                isValid = false;
+            } else {
+                periodErr.classList.add('hidden');
+            }
+
+            if (!isValid) return;
+
+            // 변수 변환
+            const principalPerPeriod = parseFloat(rawAmount); // 월납입액(적금) 혹은 거치액(예금)
+            const annualRate = parseFloat(rawRate) / 100; // 연이율 소수
+            
+            // 기간(개월수) 연산 처리
+            let totalMonths = parseInt(rawPeriod);
+            if (currentPeriodUnit === 'year') {
+                totalMonths = totalMonths * 12;
+            }
+
+            let totalPrincipal = 0;
+            let totalInterestBeforeTax = 0;
+
+            // 정기적금 계산
+            if (currentTab === 'savings') {
+                totalPrincipal = principalPerPeriod * totalMonths;
+                
+                if (compoundType === 'simple') {
+                    // 단리적금: 월납입액 * 연이율 * {기간 * (기간+1)} / 24
+                    totalInterestBeforeTax = principalPerPeriod * annualRate * (totalMonths * (totalMonths + 1)) / 24;
+                } else if (compoundType === 'compound') {
+                    // 월복리적금: 매달 납입액이 이자 복리 이연
+                    const monthlyRate = annualRate / 12;
+                    totalInterestBeforeTax = (principalPerPeriod * (1 + monthlyRate) * (Math.pow(1 + monthlyRate, totalMonths) - 1) / monthlyRate) - totalPrincipal;
+                } else if (compoundType === 'compound_annual') {
+                    // 연복리적금: 연단위로 복리 이연, 월 적립액 기준의 기하급수 공식 적용
+                    const annualCompoundRatio = Math.pow(1 + annualRate, 1/12);
+                    totalInterestBeforeTax = (principalPerPeriod * annualCompoundRatio * (Math.pow(1 + annualRate, totalMonths/12) - 1) / (annualCompoundRatio - 1)) - totalPrincipal;
+                }
+            } 
+            // 정기예금 계산
+            else {
+                totalPrincipal = principalPerPeriod;
+
+                if (compoundType === 'simple') {
+                    // 단리예금: 거치원금 * 연이율 * (거치개월수 / 12)
+                    totalInterestBeforeTax = totalPrincipal * annualRate * (totalMonths / 12);
+                } else if (compoundType === 'compound') {
+                    // 월복리예금: 거치원금 * (1 + 월이율)^기간 - 거치원금
+                    const monthlyRate = annualRate / 12;
+                    totalInterestBeforeTax = totalPrincipal * Math.pow(1 + monthlyRate, totalMonths) - totalPrincipal;
+                } else if (compoundType === 'compound_annual') {
+                    // 연복리예금: 거치원금 * (1 + 연이율)^(개월수/12) - 거치원금
+                    totalInterestBeforeTax = totalPrincipal * Math.pow(1 + annualRate, totalMonths / 12) - totalPrincipal;
+                }
+            }
+
+            // 정수 처리 (원 미만 절사)
+            totalPrincipal = Math.floor(totalPrincipal);
+            totalInterestBeforeTax = Math.floor(totalInterestBeforeTax);
+
+            // 세율 정의
+            let taxRate = 0.154; // 일반과세 기본값
+            if (selectedTaxType === 'preferential') taxRate = 0.095;
+            else if (selectedTaxType === 'free') taxRate = 0;
+
+            const taxPaid = Math.floor(totalInterestBeforeTax * taxRate);
+            const netInterest = totalInterestBeforeTax - taxPaid;
+            const finalNetPayout = totalPrincipal + netInterest;
+
+            // 결과 화면 가시성 전환
+            document.getElementById('result-placeholder').classList.add('hidden');
+            const resultCard = document.getElementById('result-card');
+            resultCard.classList.remove('hidden');
+
+            // 텍스트 요약 세팅
+            const summaryUnitText = currentPeriodUnit === 'month' ? `${rawPeriod}개월` : `${rawPeriod}년`;
+            document.getElementById('result-summary-text').textContent = `${summaryUnitText} 뒤 내가 만기에 수령하는 돈은 총`;
+
+            // 영수증 수치 할당
+            document.getElementById('res-principal').textContent = formatNumberWithCommas(totalPrincipal) + '원';
+            document.getElementById('res-interest').textContent = formatNumberWithCommas(totalInterestBeforeTax) + '원';
+            document.getElementById('res-tax').textContent = '-' + formatNumberWithCommas(taxPaid) + '원';
+            document.getElementById('res-net').textContent = formatNumberWithCommas(finalNetPayout) + '원';
+
+            // 최종 롤링 카운터 애니메이션 작동
+            animateCountUp('final-amount', 0, finalNetPayout, 800);
+
+            // 데이터 도넛 차트 렌더링
+            renderDoughnutChart(totalPrincipal, netInterest, taxPaid);
+
+            // 최근 계산 히스토리 저장
+            saveToHistory({
+                tab: currentTab === 'savings' ? '적금' : '예금',
+                amount: principalPerPeriod,
+                rate: rawRate,
+                periodText: summaryUnitText,
+                compoundType: compoundType,
+                taxType: selectedTaxType,
+                finalAmount: finalNetPayout,
+                timestamp: new Date().getTime()
+            });
+        }
+
+        // 수령액 정밀 카운팅 롤링 애니메이션
+        function animateCountUp(elementId, start, end, duration) {
+            const obj = document.getElementById(elementId);
+            const range = end - start;
+            let current = start;
+            const increment = range / (duration / 16);
+            const step = () => {
+                current += increment;
+                if ((increment > 0 && current >= end) || (increment < 0 && current <= end)) {
+                    obj.textContent = formatNumberWithCommas(Math.floor(end));
+                } else {
+                    obj.textContent = formatNumberWithCommas(Math.floor(current));
+                    requestAnimationFrame(step);
+                }
+            };
+            requestAnimationFrame(step);
+        }
+
+        // Chart.js를 이용한 원금 대비 만기 수령 데이터 시각화
+        function renderDoughnutChart(principal, netInterest, tax) {
+            const ctx = document.getElementById('chart-canvas').getContext('2d');
+            
+            // 기존 차트가 존재하면 메모리 Leak 및 충돌 방지를 위해 파괴 후 재생성
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['총 원금', '세후 수령 이자', '이자세금'],
+                    datasets: [{
+                        data: [principal, netInterest, tax],
+                        backgroundColor: [
+                            '#2563eb', // 원금: 금융 마스터 블루
+                            '#10b981', // 실 수령 이자: 에메랄드 그린
+                            '#f87171'  // 이자소득세: 소프트 레드
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                usePointStyle: true,
+                                font: {
+                                    size: 11,
+                                    weight: 'bold'
+                                },
+                                padding: 15
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const value = context.raw || 0;
+                                    return ` ${context.label}: ${formatNumberWithCommas(value)}원`;
+                                }
+                            }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+
+        // 최근 기록 저장 (최대 5개 관리)
+        function saveToHistory(item) {
+            let history = JSON.parse(localStorage.getItem('finance_history')) || [];
+            
+            // 동일한 조건의 계산이 있으면 중복 방지 제거 후 최신으로 저장
+            history = history.filter(h => !(h.tab === item.tab && h.amount === item.amount && h.rate === item.rate && h.periodText === item.periodText));
+            
+            history.unshift(item); // 맨 앞에 배치
+            if (history.length > 5) {
+                history.pop(); // 5개 넘어가면 마지막 삭제
+            }
+
+            localStorage.setItem('finance_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        // 최근 계산 히스토리 UI 출력
+        function renderHistory() {
+            const historyList = document.getElementById('history-list');
+            const history = JSON.parse(localStorage.getItem('finance_history')) || [];
+
+            if (history.length === 0) {
+                historyList.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">기록이 아직 존재하지 않습니다.</div>`;
+                return;
+            }
+
+            historyList.innerHTML = '';
+            history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = "p-3.5 bg-slate-50 rounded-2xl border border-slate-100 hover:border-blue-300 cursor-pointer transition flex justify-between items-center";
+                div.onclick = () => loadHistoryItem(item);
+                
+                // 복리 방식에 따른 가독성 있는 한글 이름 반환
+                let typeText = "단리";
+                if (item.compoundType === 'compound') typeText = "월복리";
+                else if (item.compoundType === 'compound_annual') typeText = "연복리";
+
+                div.innerHTML = `
+                    <div class="space-y-0.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded ${item.tab === '적금' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}">${item.tab}</span>
+                            <span class="text-xs font-semibold text-slate-500">${item.periodText} • ${typeText} • 연 ${item.rate}%</span>
+                        </div>
+                        <p class="text-sm font-bold text-slate-800">${formatNumberWithCommas(item.amount)}원</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs text-slate-400 font-medium">만기액</p>
+                        <p class="text-sm font-bold text-blue-600">${formatNumberWithCommas(item.finalAmount)}원</p>
+                    </div>
+                `;
+                historyList.appendChild(div);
+            });
+        }
+
+        // 히스토리 항목 클릭 시 값 복원 및 계산 진행
+        function loadHistoryItem(item) {
+            // 탭 활성화
+            switchTab(item.tab === '적금' ? 'savings' : 'deposit');
+            
+            // 금액 복원
+            document.getElementById('input-amount').value = formatNumberWithCommas(item.amount);
+            
+            // 금리 복원
+            document.getElementById('input-rate').value = item.rate;
+
+            // 기간 및 단위 복원
+            const matches = item.periodText.match(/^(\d+)(개월|년)$/);
+            if (matches) {
+                document.getElementById('input-period').value = matches[1];
+                switchPeriodUnit(matches[2] === '개월' ? 'month' : 'year');
+            }
+
+            // 복리 유형 복원 (이전 버전의 데이터와의 하위 호환성 체크 적용)
+            if (item.compoundType) {
+                const radio = document.querySelector(`input[name="calc-type"][value="${item.compoundType}"]`);
+                if (radio) {
+                    radio.checked = true;
+                }
+            } else {
+                // 구버전 기록 데이터 대응 기본값
+                document.querySelector('input[name="calc-type"][value="simple"]').checked = true;
+            }
+
+            // 세율 설정 복원
+            if (item.taxType) {
+                selectTax(item.taxType);
+            } else {
+                selectTax('normal');
+            }
+
+            // 모든 검사 초기화 후 자동 계산
+            document.getElementById('error-amount').classList.add('hidden');
+            document.getElementById('error-rate').classList.add('hidden');
+            document.getElementById('error-period').classList.add('hidden');
+            
+            calculate();
+        }
+
+        // 히스토리 전체 파괴
+        function clearHistory() {
+            localStorage.removeItem('finance_history');
+            renderHistory();
+        }
+    </script>
+</body>
+</html>
